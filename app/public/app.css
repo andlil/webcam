@@ -1,0 +1,137 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  color: #eee;
+  font: 14px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  /* Undvik notch/hemindikator när den körs som hemskärmsapp */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.grid {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  /* kolumner/rader sätts från app.js */
+}
+
+.tile {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #111;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tile .media,
+.tile .media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tile .media img { object-fit: contain; pointer-events: none; }
+.tile.fit-cover .media img { object-fit: cover; }
+
+/* Etikett: namn + statusprick */
+.tile .label {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 12px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .55);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.tile .label .name { overflow: hidden; text-overflow: ellipsis; }
+.tile .label .info { opacity: .7; font-variant-numeric: tabular-nums; }
+.tile .dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #888;
+}
+.tile.ok      .dot { background: #2ecc71; }
+.tile.loading .dot { background: #888; animation: pulse 1s infinite alternate; }
+.tile.stale   .dot { background: #f1c40f; }
+.tile.offline .dot { background: #e74c3c; }
+
+@keyframes pulse { to { opacity: .3; } }
+
+/* Tydlig markering när kameran inte svarar */
+.tile .offline-msg {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  padding: 8px;
+  background: rgba(60, 0, 0, .55);
+  border: 2px solid #e74c3c;
+  pointer-events: none;
+}
+.tile .offline-msg strong { font-size: clamp(13px, 3vmin, 22px); color: #fff; }
+.tile .offline-msg small  { opacity: .85; font-size: 12px; }
+.tile.offline .offline-msg { display: flex; }
+.tile.offline .media img   { filter: grayscale(1) brightness(.5); }
+.tile.stale { box-shadow: inset 0 0 0 2px #f1c40f; }
+
+/* Helskärm (CSS-baserad – fungerar även på iPhone där Fullscreen API saknas) */
+body.has-full .tile:not(.full) { display: none; }
+.tile.full {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #000;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.tile.full .media {
+  inset: env(safe-area-inset-top) env(safe-area-inset-right)
+         env(safe-area-inset-bottom) env(safe-area-inset-left);
+  width: auto;
+  height: auto;
+}
+.tile.full .media img { object-fit: contain; }
+.tile.full .label {
+  font-size: 14px;
+  left: calc(10px + env(safe-area-inset-left));
+  bottom: calc(10px + env(safe-area-inset-bottom));
+}
+
+.message {
+  max-width: 560px;
+  margin: 15vh auto;
+  padding: 20px;
+  text-align: center;
+}
+.message h1 { font-size: 20px; }
+.message code { background: #222; padding: 1px 5px; border-radius: 4px; }

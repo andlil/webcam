@@ -1,0 +1,29 @@
+services:
+  camview:
+    build: .
+    container_name: camview
+    restart: unless-stopped
+    volumes:
+      - ./config:/config:ro
+    environment:
+      - TZ=Europe/Stockholm
+    networks:
+      - traefik
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik
+      - traefik.http.routers.camview.rule=Host(`kameror.example.lan`)
+      - traefik.http.routers.camview.entrypoints=websecure
+      - traefik.http.routers.camview.tls=true
+      # - traefik.http.routers.camview.tls.certresolver=letsencrypt
+      # Rekommenderat: släpp bara in LAN/VPN (se README)
+      - traefik.http.routers.camview.middlewares=camview-lan
+      - traefik.http.middlewares.camview-lan.ipallowlist.sourcerange=192.168.0.0/16,10.0.0.0/8,172.16.0.0/12
+      - traefik.http.services.camview.loadbalancer.server.port=80
+    # Lokalt test utan Traefik: avkommentera
+    # ports:
+    #   - "8080:80"
+
+networks:
+  traefik:
+    external: true

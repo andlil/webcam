@@ -1,0 +1,54 @@
+; ============================================================
+;  Kameravisare – konfiguration
+;  Kopiera till cameras.ini. Ändringar gäller direkt vid omladdning
+;  av sidan, ingen omstart behövs.
+; ============================================================
+
+; ---- Globala inställningar (före första [sektionen]) ----
+title    = Kameror
+layout   = grid      ; grid = 1, 2x2, 3x3 …  |  auto = anpassa efter skärmens form
+fit      = contain   ; contain = hela bilden syns  |  cover = fyll rutan (beskär)
+interval = 5         ; standardintervall för snapshots, sekunder
+timeout  = 8         ; max väntetid mot kameran, sekunder
+
+; ---- Kameror: en [sektion] per kamera, sektionsnamnet blir id ----
+;
+;  name      Visningsnamn
+;  url       http(s)-adress. Basic auth kan ligga i URL:en: http://user:pass@host/…
+;            (specialtecken i lösenordet URL-kodas, t.ex. @ -> %40)
+;  type      snapshot (JPG som laddas om) | mjpeg (multipart-ström)
+;  interval  sekunder mellan bilder (snapshot), decimaler ok: 0.5
+;  username / password  alternativ till inloggning i URL:en
+;  auth      basic (standard) | digest | any
+;  grid      (endast mjpeg) live = ström i rutnätet | snapshot = bild var
+;            <interval> s i rutnätet och live först i helskärm (sparar batteri)
+;  fit       contain | cover (åsidosätter global inställning)
+;  insecure  true = acceptera självsignerat certifikat på kameran
+;  enabled   false = dölj kameran
+
+[uppfart]
+name     = Uppfart
+url      = http://admin:hemligt@192.168.1.50/cgi-bin/snapshot.cgi
+type     = snapshot
+interval = 2
+
+[garage]
+name     = Garage
+url      = http://192.168.1.51/snap.jpg
+username = viewer
+password = "p@ss;word"
+auth     = digest
+type     = snapshot
+interval = 10
+
+[entre]
+name     = Entré
+url      = http://user:pass@192.168.1.52/video.mjpg
+type     = mjpeg
+
+[baksida]
+name     = Baksida
+url      = http://192.168.1.53:8081/
+type     = mjpeg
+grid     = snapshot
+interval = 3
