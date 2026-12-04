@@ -156,10 +156,8 @@ body.has-full .tile:not(.full) { display: none; }
   transform: translateY(-60px);
   opacity: 0;
   pointer-events: none;
-  transition: transform .2s ease, opacity .2s ease, color .15s;
 }
-.ptr.dragging { transition: color .15s; }
-.ptr.ready    { color: #2ecc71; }
-.ptr.loading  { color: #2ecc71; }
+.ptr svg { transition: color .15s; }
+.ptr.ready, .ptr.loading { color: #2ecc71; }
 .ptr.loading svg { animation: ptr-spin .8s linear infinite; }
 @keyframes ptr-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
