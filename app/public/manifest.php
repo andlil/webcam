@@ -20,8 +20,10 @@ echo json_encode([
     'background_color' => '#000000',
     'theme_color'      => '#000000',
     'icons'            => [
-        ['src' => 'icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png'],
-        ['src' => 'icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png'],
-        ['src' => 'icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+        ['src' => 'icons/icon.svg', 'sizes' => 'any', 'type' => 'image/svg+xml', 'purpose' => 'any'],
+        ['src' => 'icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+        ['src' => 'icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+        // Utfallande bakgrund med motivet inom säkra zonen – för Android som beskär ikonen själv
+        ['src' => 'icons/icon-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
     ],
 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
