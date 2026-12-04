@@ -109,7 +109,7 @@ app/public/cam.php      proxy: ?id=…  [&mode=stream|frame]
 app/public/status.php   hälsostatus för MJPEG-strömmar
 app/public/app.js       rutnät, uppdatering, helskärm, felhantering
 app/public/ptr.js       dra nedåt för att ladda om
-app/public/icons/       icon.svg är originalet, PNG-filerna och favicon.ico är framtagna ur den
+app/public/img/         icon.svg är originalet, PNG-filerna och favicon.ico är framtagna ur den
 config/                 cameras.ini (monteras read-only i containern)
 ```
 

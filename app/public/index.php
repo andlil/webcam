@@ -33,8 +33,8 @@ header('Cache-Control: no-cache');
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.php">
 <link rel="icon" href="favicon.ico" sizes="48x48">
-<link rel="icon" href="icons/icon.svg?v=<?= $v('icons/icon.svg') ?>" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=<?= $v('icons/apple-touch-icon.png') ?>">
+<link rel="icon" href="img/icon.svg?v=<?= $v('img/icon.svg') ?>" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=<?= $v('img/apple-touch-icon.png') ?>">
 <link rel="stylesheet" href="app.css?v=<?= $v('app.css') ?>">
 </head>
 <body>

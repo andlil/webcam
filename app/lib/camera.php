@@ -124,7 +124,9 @@ function camview_fetch_mjpeg_frame(array $cam): string
 
 function camview_heartbeat_dir(): string
 {
-    $dir = sys_get_temp_dir() . '/camview';
+    // En katalog per användare, så att en katalog skapad av t.ex. root inte låser ute webbservern
+    $uid = function_exists('posix_geteuid') ? posix_geteuid() : getmyuid();
+    $dir = sys_get_temp_dir() . '/camview-' . $uid;
     if (!is_dir($dir)) {
         @mkdir($dir, 0700, true);
     }
@@ -151,7 +153,10 @@ function camview_proxy_mjpeg(array $cam, ?string $sid): never
         ob_end_clean();
     }
     set_time_limit(0);
-    ignore_user_abort(false);
+    // Låt inte PHP avbryta skriptet mitt i curl när klienten går – då lämnas
+    // anslutningen mot kameran öppen i webbserverprocessen. Vi märker själva
+    // att klienten är borta (connection_aborted) och avslutar curl ordentligt.
+    ignore_user_abort(true);
 
     $hbFile = $sid !== null ? camview_heartbeat_file($cam['id'], $sid) : null;
     $lastBeat = 0.0;
@@ -204,6 +209,7 @@ function camview_proxy_mjpeg(array $cam, ?string $sid): never
     ]);
 
     curl_exec($ch);
+    curl_close($ch);
 
     if (!$started) {
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
