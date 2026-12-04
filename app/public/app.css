@@ -135,3 +135,31 @@ body.has-full .tile:not(.full) { display: none; }
 }
 .message h1 { font-size: 20px; }
 .message code { background: #222; padding: 1px 5px; border-radius: 4px; }
+
+/* Dra nedåt för att ladda om (ptr.js) */
+.ptr {
+  position: fixed;
+  top: env(safe-area-inset-top);
+  left: 50%;
+  z-index: 100;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(30, 30, 30, .92);
+  border: 1px solid #444;
+  color: #bbb;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .6);
+  transform: translateY(-60px);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform .2s ease, opacity .2s ease, color .15s;
+}
+.ptr.dragging { transition: color .15s; }
+.ptr.ready    { color: #2ecc71; }
+.ptr.loading  { color: #2ecc71; }
+.ptr.loading svg { animation: ptr-spin .8s linear infinite; }
+@keyframes ptr-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }

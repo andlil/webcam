@@ -10,6 +10,7 @@ som hemskärmsapp, körs i Docker bakom Traefik.
 - Basic auth (och digest) i URL:en eller som egna fält
 - Tydlig röd markering med tid för senaste bild när en kamera inte svarar, gul när den hackar
 - Allt stängs ner när appen inte syns och kopplas upp igen när du öppnar den
+- Dra nedåt för att ladda om (hemskärmsappar på iOS saknar annars omladdning)
 
 ## Så fungerar det
 
@@ -68,6 +69,9 @@ Många kameror (Hikvision, Dahua, Axis) kräver digest och då anger du `auth = 
 Öppna sidan i Safari, välj **Dela → Lägg till på hemskärmen**. Appen startar då
 i helskärm utan Safaris adressfält, med svart statusrad.
 
+Om appen skulle hänga sig: dra nedåt var som helst på skärmen tills
+pilen blir grön och släpp, så laddas sidan om.
+
 Tips: med många MJPEG-kameror på telefonen kan `grid = snapshot` spara batteri
 och data. Du får fortfarande live när du trycker upp en kamera i helskärm.
 
@@ -104,6 +108,7 @@ app/public/index.php    sidan (skickar bara namn/typ/intervall till webbläsaren
 app/public/cam.php      proxy: ?id=…  [&mode=stream|frame]
 app/public/status.php   hälsostatus för MJPEG-strömmar
 app/public/app.js       rutnät, uppdatering, helskärm, felhantering
+app/public/ptr.js       dra nedåt för att ladda om
 config/                 cameras.ini (monteras read-only i containern)
 ```
 

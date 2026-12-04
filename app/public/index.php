@@ -49,5 +49,6 @@ header('Cache-Control: no-cache');
   ) ?></script>
   <script src="app.js?v=<?= $v('app.js') ?>"></script>
 <?php endif; ?>
+<script src="ptr.js?v=<?= $v('ptr.js') ?>"></script>
 </body>
 </html>
