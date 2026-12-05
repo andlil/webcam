@@ -164,6 +164,13 @@ function camview_heartbeat_cleanup(int $maxAge = 600, int $every = 300): void
             @unlink($f);
         }
     }
+    // Sparade HLS-segment (go2rtc.php) behövs bara i några sekunder
+    foreach (glob("$dir/hls/*") ?: [] as $f) {
+        $mtime = @filemtime($f);
+        if ($mtime !== false && $now - $mtime > 120) {
+            @unlink($f);
+        }
+    }
 }
 
 /** Strömmar MJPEG från kameran vidare till webbläsaren. */

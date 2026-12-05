@@ -1,3 +1,5 @@
 config/
 .git/
 README.md
+go2rtc/
+docker-compose*.yml

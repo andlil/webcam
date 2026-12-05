@@ -46,6 +46,7 @@ function camview_config(): array
         'fit'      => 'contain',  // contain | cover
         'interval' => 5.0,        // standardintervall för snapshots (sekunder)
         'timeout'  => 8.0,        // timeout mot kameran (sekunder)
+        'go2rtc'   => (getenv('CAMVIEW_GO2RTC') ?: 'http://go2rtc:1984'), // för h264-kameror
     ];
     $cameras = [];
 
@@ -64,6 +65,7 @@ function camview_config(): array
     $settings['fit']      = in_array($settings['fit'], ['contain', 'cover'], true) ? $settings['fit'] : 'contain';
     $settings['interval'] = max(0.5, (float)$settings['interval']);
     $settings['timeout']  = max(1.0, (float)$settings['timeout']);
+    $settings['go2rtc']   = rtrim((string)$settings['go2rtc'], '/');
 
     return $cache = ['settings' => $settings, 'cameras' => $cameras];
 }
@@ -95,33 +97,41 @@ function camview_normalize_camera(string $section, array $c, array $settings): ?
         throw new ConfigError("Ogiltigt kamera-id: [$section]");
     }
 
-    $rawUrl = trim($c['url'] ?? '');
-    if ($rawUrl === '') {
-        throw new ConfigError("Kamera [$section] saknar url");
-    }
-    $parts = parse_url($rawUrl);
-    if ($parts === false || !isset($parts['scheme'], $parts['host'])
-        || !in_array(strtolower($parts['scheme']), ['http', 'https'], true)) {
-        throw new ConfigError("Kamera [$section] har en ogiltig url (endast http/https stöds)");
-    }
+    $type = strtolower(trim($c['type'] ?? 'snapshot'));
+    $type = match ($type) {
+        'snapshot', 'jpg', 'jpeg', 'image', 'still' => 'snapshot',
+        'mjpeg', 'mjpg', 'stream', 'mjpeg-stream'   => 'mjpeg',
+        'h264', 'h265', 'hevc', 'rtsp', 'video'     => 'h264',
+        default => throw new ConfigError("Kamera [$section]: okänd typ '$type' (använd snapshot, mjpeg eller h264)"),
+    };
+
+    $schemes = $type === 'h264' ? ['rtsp', 'rtsps'] : ['http', 'https'];
+    $parts = camview_parse_url(trim($c['url'] ?? ''), $schemes, "Kamera [$section]: url");
 
     // Inloggning: explicita fält vinner, annars från URL:en (http://user:pass@host/…)
     $user = $c['username'] ?? (isset($parts['user']) ? rawurldecode($parts['user']) : null);
     $pass = $c['password'] ?? (isset($parts['pass']) ? rawurldecode($parts['pass']) : null);
 
-    $type = strtolower(trim($c['type'] ?? 'snapshot'));
-    $type = match ($type) {
-        'snapshot', 'jpg', 'jpeg', 'image', 'still' => 'snapshot',
-        'mjpeg', 'mjpg', 'stream', 'mjpeg-stream'   => 'mjpeg',
-        default => throw new ConfigError("Kamera [$section]: okänd typ '$type' (använd snapshot eller mjpeg)"),
-    };
+    // h264: valfri stillbilds-URL för rutnätet (t.ex. Axis /axis-cgi/jpg/image.cgi).
+    // Utan den plockar go2rtc ut en bild ur videoströmmen.
+    $snapshot = null;
+    if ($type === 'h264' && trim($c['snapshot_url'] ?? '') !== '') {
+        $sp = camview_parse_url(trim($c['snapshot_url']), ['http', 'https'], "Kamera [$section]: snapshot_url");
+        $snapshot = [
+            'url'      => camview_strip_credentials($sp),
+            // samma inloggning som videon om inget annat anges
+            'username' => isset($sp['user']) ? rawurldecode($sp['user']) : $user,
+            'password' => isset($sp['pass']) ? rawurldecode($sp['pass']) : $pass,
+        ];
+    }
 
     $auth = strtolower(trim($c['auth'] ?? 'basic'));
     if (!in_array($auth, ['basic', 'digest', 'any'], true)) {
         throw new ConfigError("Kamera [$section]: okänd auth '$auth' (basic, digest eller any)");
     }
 
-    $grid = strtolower(trim($c['grid'] ?? 'live'));
+    // MJPEG visas live i rutnätet som standard, H.264 som stillbilder (video är tungt på mobilen)
+    $grid = strtolower(trim($c['grid'] ?? ($type === 'h264' ? 'snapshot' : 'live')));
     $fit  = strtolower(trim($c['fit'] ?? (string)$settings['fit']));
 
     return [
@@ -137,8 +147,32 @@ function camview_normalize_camera(string $section, array $c, array $settings): ?
         'insecure' => camview_bool($c['insecure'] ?? null, false),
         // MJPEG i rutnätet: live-ström eller enstaka bildrutor med intervall
         'grid'     => in_array($grid, ['live', 'snapshot'], true) ? $grid : 'live',
+        'snapshot' => $snapshot,
         'fit'      => in_array($fit, ['contain', 'cover'], true) ? $fit : 'contain',
     ];
+}
+
+/** Tolkar och kontrollerar en URL med tillåtna scheman. */
+function camview_parse_url(string $url, array $schemes, string $what): array
+{
+    if ($url === '') {
+        throw new ConfigError("$what saknas");
+    }
+    $p = parse_url($url);
+    if ($p === false || !isset($p['scheme'], $p['host']) || !in_array(strtolower($p['scheme']), $schemes, true)) {
+        throw new ConfigError("$what är ogiltig (tillåtet: " . implode(', ', $schemes) . ')');
+    }
+    return $p;
+}
+
+/** Lägger tillbaka inloggningen i en URL (för go2rtc, som tar den i URL:en). */
+function camview_url_with_credentials(string $url, ?string $user, ?string $pass): string
+{
+    if ($user === null || $user === '') {
+        return $url;
+    }
+    $auth = rawurlencode($user) . ($pass !== null && $pass !== '' ? ':' . rawurlencode($pass) : '') . '@';
+    return preg_replace('#^([a-z]+://)#i', '$1' . $auth, $url, 1);
 }
 
 /** Bygger om URL:en utan user:pass (de skickas separat till curl). */

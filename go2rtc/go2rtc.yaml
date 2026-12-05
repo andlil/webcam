@@ -1,0 +1,14 @@
+# go2rtc för camview.
+#
+# Kamerorna ska INTE läggas in här: camview lägger upp dem automatiskt
+# utifrån config/cameras.ini (type = h264) när de behövs.
+# Filen monteras skrivskyddad, så inga lösenord sparas av go2rtc.
+
+api:
+  listen: ":1984"   # nås bara inifrån Docker-nätverket, publiceras inte
+
+rtsp:
+  listen: ""        # go2rtc:s egen RTSP-server behövs inte
+
+log:
+  level: warn

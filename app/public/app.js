@@ -12,6 +12,7 @@
   const STALL_WARN_S = 5;    // ingen bildruta på 5 s  -> gul
   const STALL_RESET_S = 12;  // ingen bildruta på 12 s -> koppla upp igen
   const FIRST_FRAME_S = 15;  // ingen första bildruta på 15 s -> fel
+  const FIRST_VIDEO_S = 20;  // ingen video på 20 s -> fel (HLS behöver några sekunder att starta)
   const POLL_TIMEOUT_MS = 15000;
   const MAX_BACKOFF_MS = 15000;
 
@@ -29,11 +30,17 @@
     constructor(cam) {
       this.cam = cam;
       this.running = false;
-      this.mode = null;       // 'poll' | 'stream'
+      this.mode = null;       // 'poll' | 'stream' (MJPEG) | 'video' (H.264 via HLS)
       this.timer = null;
       this.pending = null;    // bild som håller på att laddas (poll)
       this.streamImg = null;  // aktuell MJPEG-<img>
       this.streamStarted = 0;
+      this.videoEl = null;    // aktuell <video> (H.264)
+      this.hls = null;        // hls.js-instans när webbläsaren saknar inbyggd HLS
+      this.videoStarted = 0;
+      this.lastProgress = 0;
+      this.lastTime = -1;
+      this.needsTap = false;  // iOS i strömsparläge spelar inte upp automatiskt
       this.failures = 0;
       this.lastOk = 0;
       this.state = null;
@@ -48,6 +55,12 @@
       this.el.append(this.media, this.offlineMsg, label);
       this.el.addEventListener('click', () => {
         if (Date.now() - lastSwipe < 400) return;
+        if (this.needsTap && this.videoEl) {
+          // Uppspelningen stoppades av iOS – ett tryck räknas som tillåtelse
+          this.setNeedsTap(false);
+          this.videoEl.play().catch(() => {});
+          return;
+        }
         fullTile === this ? exitFull() : enterFull(this);
       });
       this.setState('loading');
@@ -57,7 +70,8 @@
 
     desiredMode() {
       if (this.cam.type === 'snapshot') return 'poll';
-      return this.cam.grid === 'snapshot' && !this.isFull ? 'poll' : 'stream';
+      if (this.cam.grid === 'snapshot' && !this.isFull) return 'poll';
+      return this.cam.type === 'h264' ? 'video' : 'stream';
     }
 
     setState(state) {
@@ -90,7 +104,9 @@
       this.mode = this.desiredMode();
       this.failures = 0;
       if (!this.lastOk && this.state !== 'offline') this.setState('loading');
-      this.mode === 'poll' ? this.poll() : this.openStream();
+      if (this.mode === 'poll') this.poll();
+      else if (this.mode === 'video') this.openVideo();
+      else this.openStream();
     }
 
     stop() {
@@ -102,13 +118,14 @@
         this.pending = null;
       }
       this.closeStream(true);
+      this.closeVideo(true);
     }
 
     /* ---------- Stillbilder (snapshot, eller MJPEG i "grid = snapshot") ---------- */
 
     poll() {
       if (!this.running) return;
-      const frame = this.cam.type === 'mjpeg' ? '&mode=frame' : '';
+      const frame = this.cam.type === 'snapshot' ? '' : '&mode=frame';
       const img = new Image();
       img.decoding = 'async';
       img.alt = '';
@@ -167,24 +184,29 @@
       // Behåll senaste bildrutan som "frusen" bakgrund: kopiera till canvas
       // innan anslutningen stängs (gäller bara om bilden har innehåll)
       try {
-        if (img.naturalWidth > 1) {
-          const c = document.createElement('canvas');
-          c.width = img.naturalWidth;
-          c.height = img.naturalHeight;
-          c.getContext('2d').drawImage(img, 0, 0);
-          const still = new Image();
-          still.alt = '';
-          still.src = c.toDataURL('image/jpeg', 0.8);
-          img.replaceWith(still);
-          // städa äldre stillbilder
-          [...this.media.children].forEach(ch => { if (ch !== still) ch.remove(); });
-        } else {
-          img.remove();
-        }
+        this.freeze(img, img.naturalWidth, img.naturalHeight);
       } catch {
         img.remove();
       }
       img.src = BLANK;
+    }
+
+    /** Ersätter en ström/video med en stillbild av senaste bildrutan. */
+    freeze(source, w, h) {
+      if (w > 1) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        c.getContext('2d').drawImage(source, 0, 0, w, h);
+        const still = new Image();
+        still.alt = '';
+        still.src = c.toDataURL('image/jpeg', 0.8);
+        source.replaceWith(still);
+        // städa äldre stillbilder
+        [...this.media.children].forEach(ch => { if (ch !== still) ch.remove(); });
+      } else {
+        source.remove();
+      }
     }
 
     streamOk(lastFrameAt = Date.now()) {
@@ -218,6 +240,146 @@
         this.streamFailed();
       }
     }
+
+    /* ---------- H.264 via HLS (go2rtc) ---------- */
+
+    openVideo() {
+      if (!this.running) return;
+      this.closeVideo(true);
+      const v = document.createElement('video');
+      // Ljudlös + playsinline krävs för automatisk uppspelning på iOS
+      v.muted = true;
+      v.defaultMuted = true;
+      v.playsInline = true;
+      v.autoplay = true;
+      v.setAttribute('muted', '');
+      v.setAttribute('playsinline', '');
+      v.disablePictureInPicture = true;
+      this.videoEl = v;
+      this.videoStarted = Date.now();
+      this.lastProgress = 0;
+      this.lastTime = -1;
+
+      v.addEventListener('timeupdate', () => {
+        if (this.videoEl !== v || v.currentTime === this.lastTime) return;
+        this.lastTime = v.currentTime;
+        this.lastProgress = this.lastOk = Date.now();
+        if (this.state !== 'ok' || this.media.children.length > 1) this.videoOk();
+      });
+      v.addEventListener('error', () => { if (this.videoEl === v) this.videoFailed(); });
+      // Den nya videon läggs ovanpå senaste bilden tills den spelar
+      this.media.append(v);
+
+      const src = `cam.php?id=${encodeURIComponent(this.cam.id)}&mode=hls&t=${Date.now()}`;
+      if (NATIVE_HLS) {
+        v.src = src; // Safari (iPhone/iPad/Mac) spelar HLS själv
+        this.play(v);
+        return;
+      }
+      loadHls().then(Hls => {
+        if (this.videoEl !== v) return;
+        if (!Hls || !Hls.isSupported()) {
+          this.videoFailed();
+          return;
+        }
+        const hls = new Hls({
+          liveSyncDurationCount: 2,
+          manifestLoadingMaxRetry: 2,
+          levelLoadingMaxRetry: 2,
+          fragLoadingMaxRetry: 2,
+        });
+        this.hls = hls;
+        hls.on(Hls.Events.ERROR, (_, data) => {
+          if (data.fatal && this.videoEl === v) this.videoFailed();
+        });
+        hls.loadSource(src);
+        hls.attachMedia(v);
+        this.play(v);
+      });
+    }
+
+    play(v) {
+      const p = v.play();
+      if (p && p.catch) {
+        p.catch(err => {
+          if (this.videoEl === v && err && err.name === 'NotAllowedError') this.setNeedsTap(true);
+        });
+      }
+    }
+
+    setNeedsTap(on) {
+      this.needsTap = on;
+      this.el.classList.toggle('needs-tap', on);
+      if (on) this.videoStarted = Date.now(); // ge användaren tid att trycka
+    }
+
+    closeVideo(keepImage = false) {
+      const v = this.videoEl;
+      if (!v) return;
+      this.videoEl = null;
+      this.setNeedsTap(false);
+      try {
+        if (keepImage) this.freeze(v, v.videoWidth, v.videoHeight);
+        else v.remove();
+      } catch {
+        v.remove();
+      }
+      if (this.hls) {
+        this.hls.destroy();
+        this.hls = null;
+      }
+      v.pause();
+      v.removeAttribute('src');
+      v.load(); // släpper anslutningen
+      v.remove();
+    }
+
+    videoOk() {
+      this.failures = 0;
+      this.setState('ok');
+      [...this.media.children].forEach(ch => { if (ch !== this.videoEl) ch.remove(); });
+    }
+
+    videoFailed() {
+      this.closeVideo(true);
+      this.failures++;
+      const recent = this.lastOk && Date.now() - this.lastOk < STALL_RESET_S * 1000;
+      this.setState(recent && this.failures < 2 ? 'stale' : 'offline');
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.openVideo(), this.failures === 1 ? 1000 : this.backoff());
+    }
+
+    /** Vakthund: videon måste gå framåt, annars kopplar vi upp igen. */
+    videoHealth(now) {
+      if (!this.running || this.mode !== 'video' || !this.videoEl || this.needsTap) return;
+      if (this.lastProgress) {
+        const age = (now - this.lastProgress) / 1000;
+        if (age > STALL_RESET_S) this.videoFailed();
+        else if (age > STALL_WARN_S) this.setState('stale');
+      } else if ((now - this.videoStarted) / 1000 > FIRST_VIDEO_S) {
+        this.videoFailed();
+      }
+    }
+  }
+
+  // Inbyggd HLS bara i Apples webbläsare (alla webbläsare på iPhone/iPad bygger på den):
+  // där är den beprövad och snål med batteriet. Andra webbläsare som säger att de
+  // klarar HLS (t.ex. nyare Chromium) kan inte alltid tolka go2rtc:s segment.
+  const NATIVE_HLS = /Apple/.test(navigator.vendor || '')
+    && !!document.createElement('video').canPlayType('application/vnd.apple.mpegurl');
+
+  // hls.js laddas bara i webbläsare som inte spelar HLS själva (inte Safari)
+  let hlsPromise = null;
+  function loadHls() {
+    if (window.Hls) return Promise.resolve(window.Hls);
+    hlsPromise ??= new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = 'vendor/hls.light.min.js';
+      s.onload = () => resolve(window.Hls);
+      s.onerror = () => { hlsPromise = null; resolve(null); };
+      document.head.append(s);
+    });
+    return hlsPromise;
   }
 
   const tiles = cfg.cameras.map(c => new Tile(c));
@@ -331,6 +493,11 @@
     }
   }
   setInterval(checkHealth, 3000);
+  setInterval(() => {
+    if (document.hidden) return;
+    const now = Date.now();
+    tiles.forEach(t => t.videoHealth(now));
+  }, 2000);
 
   // Stäng alla anslutningar när appen/fliken inte syns (viktigt på iOS)
   document.addEventListener('visibilitychange', () => {

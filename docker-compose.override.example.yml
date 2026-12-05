@@ -1,0 +1,28 @@
+# Traefik-inställningar för camview.
+#
+#   cp docker-compose.override.example.yml docker-compose.override.yml
+#
+# och ändra Host(...). Docker Compose läser in docker-compose.override.yml
+# automatiskt tillsammans med docker-compose.yml. Filen är git-ignorerad,
+# så dina ändringar krockar aldrig med en git pull.
+
+services:
+  camview:
+    networks:
+      - traefik
+    labels:
+      - traefik.enable=true
+      # camview sitter på två nät (camview + traefik) – säg vilket Traefik ska använda
+      - traefik.docker.network=traefik
+      - traefik.http.routers.camview.rule=Host(`kameror.example.lan`)
+      - traefik.http.routers.camview.entrypoints=websecure
+      - traefik.http.routers.camview.tls=true
+      # - traefik.http.routers.camview.tls.certresolver=letsencrypt
+      # Rekommenderat: släpp bara in LAN/VPN (se README)
+      - traefik.http.routers.camview.middlewares=camview-lan
+      - traefik.http.middlewares.camview-lan.ipallowlist.sourcerange=192.168.0.0/16,10.0.0.0/8,172.16.0.0/12
+      - traefik.http.services.camview.loadbalancer.server.port=80
+
+networks:
+  traefik:
+    external: true

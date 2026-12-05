@@ -1,29 +1,36 @@
+# Traefik-inställningarna ligger i docker-compose.override.yml
+# (kopiera docker-compose.override.example.yml). Docker Compose läser in
+# override-filen automatiskt tillsammans med den här.
+
 services:
   camview:
     build: .
     container_name: camview
     restart: unless-stopped
+    depends_on:
+      - go2rtc
     volumes:
       - ./config:/config:ro
     environment:
       - TZ=Europe/Stockholm
     networks:
-      - traefik
-    labels:
-      - traefik.enable=true
-      - traefik.docker.network=traefik
-      - traefik.http.routers.camview.rule=Host(`kameror.example.lan`)
-      - traefik.http.routers.camview.entrypoints=websecure
-      - traefik.http.routers.camview.tls=true
-      # - traefik.http.routers.camview.tls.certresolver=letsencrypt
-      # Rekommenderat: släpp bara in LAN/VPN (se README)
-      - traefik.http.routers.camview.middlewares=camview-lan
-      - traefik.http.middlewares.camview-lan.ipallowlist.sourcerange=192.168.0.0/16,10.0.0.0/8,172.16.0.0/12
-      - traefik.http.services.camview.loadbalancer.server.port=80
+      - camview
     # Lokalt test utan Traefik: avkommentera
     # ports:
     #   - "8080:80"
 
+  # Gör om H.264/H.265 (RTSP) från kameror till HLS för webbläsaren.
+  # Nås bara av camview via det interna nätverket – publiceras inte.
+  go2rtc:
+    image: alexxit/go2rtc:1.10.0
+    container_name: camview-go2rtc
+    restart: unless-stopped
+    volumes:
+      - ./go2rtc/go2rtc.yaml:/config/go2rtc.yaml:ro
+    environment:
+      - TZ=Europe/Stockholm
+    networks:
+      - camview
+
 networks:
-  traefik:
-    external: true
+  camview: {}

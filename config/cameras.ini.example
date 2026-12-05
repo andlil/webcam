@@ -14,14 +14,20 @@ timeout  = 8         ; max väntetid mot kameran, sekunder
 ; ---- Kameror: en [sektion] per kamera, sektionsnamnet blir id ----
 ;
 ;  name      Visningsnamn
-;  url       http(s)-adress. Basic auth kan ligga i URL:en: http://user:pass@host/…
-;            (specialtecken i lösenordet URL-kodas, t.ex. @ -> %40)
+;  url       Adress till kameran. Inloggning kan ligga i URL:en: http://user:pass@host/…
+;            (specialtecken i lösenordet URL-kodas, t.ex. @ -> %40, : -> %3A)
+;            snapshot/mjpeg: http(s)://…   h264: rtsp://…
 ;  type      snapshot (JPG som laddas om) | mjpeg (multipart-ström)
-;  interval  sekunder mellan bilder (snapshot), decimaler ok: 0.5
+;            | h264 (RTSP med H.264/H.265, spelas som video via go2rtc)
+;  interval  sekunder mellan bilder (snapshot, och stillbilder i rutnätet), decimaler ok: 0.5
 ;  username / password  alternativ till inloggning i URL:en
-;  auth      basic (standard) | digest | any
-;  grid      (endast mjpeg) live = ström i rutnätet | snapshot = bild var
+;  auth      basic (standard) | digest | any  (HTTP; för h264 gäller den snapshot_url)
+;  grid      (mjpeg/h264) live = ström/video i rutnätet | snapshot = bild var
 ;            <interval> s i rutnätet och live först i helskärm (sparar batteri)
+;            Standard: live för mjpeg, snapshot för h264
+;  snapshot_url  (endast h264) kamerans egen JPG-adress för rutnätet. Samma
+;            inloggning som url om inget annat anges. Utan den plockas
+;            stillbilden ur videon (kräver en RTSP-anslutning per bild).
 ;  fit       contain | cover (åsidosätter global inställning)
 ;  insecure  true = acceptera självsignerat certifikat på kameran
 ;  enabled   false = dölj kameran
@@ -52,3 +58,14 @@ url      = http://192.168.1.53:8081/
 type     = mjpeg
 grid     = snapshot
 interval = 3
+
+; Axis (t.ex. M2014-E): H.264 i helskärm, kamerans egen stillbild i rutnätet.
+; Skapa gärna en egen användare med rollen Viewer i kamerans webbgränssnitt.
+; Axis använder digest-inloggning för HTTP.
+[axis]
+name         = Axis
+url          = rtsp://viewer:hemligt@192.168.1.60/axis-media/media.amp?videocodec=h264&resolution=1280x720
+snapshot_url = http://192.168.1.60/axis-cgi/jpg/image.cgi?resolution=640x360
+auth         = digest
+type         = h264
+interval     = 3
