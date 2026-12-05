@@ -44,5 +44,6 @@ if ($mode === 'frame') {
     exit;
 }
 
+camview_heartbeat_cleanup();
 $sid = (string)($_GET['sid'] ?? '');
 camview_proxy_mjpeg($cam, camview_valid_sid($sid) ? $sid : null);

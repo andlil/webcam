@@ -37,13 +37,6 @@ foreach ($cameras as $id => $cam) {
     $out[$id] = $mtime === false ? null : round(max(0, $now - $mtime), 1);
 }
 
-// Städa bort gamla hjärtslagsfiler då och då
-if (random_int(1, 50) === 1) {
-    foreach (glob(camview_heartbeat_dir() . '/hb-*') ?: [] as $f) {
-        if ($now - (int)@filemtime($f) > 3600) {
-            @unlink($f);
-        }
-    }
-}
+camview_heartbeat_cleanup();
 
 echo json_encode(['cams' => $out]);

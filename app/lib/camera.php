@@ -143,6 +143,29 @@ function camview_heartbeat_file(string $camId, string $sid): string
     return camview_heartbeat_dir() . "/hb-$sid-$camId";
 }
 
+/**
+ * Tar bort hjärtslagsfiler som inte uppdaterats på länge. Normalt tas filen bort
+ * när strömmen avslutas; det här fångar resten (t.ex. om webbserverprocessen dödats).
+ * Körs högst var femte minut, oavsett hur ofta den anropas.
+ */
+function camview_heartbeat_cleanup(int $maxAge = 600, int $every = 300): void
+{
+    $dir = camview_heartbeat_dir();
+    $marker = "$dir/.cleanup";
+    $now = time();
+    $last = @filemtime($marker);
+    if ($last !== false && $now - $last < $every) {
+        return;
+    }
+    @touch($marker);
+    foreach (glob("$dir/hb-*") ?: [] as $f) {
+        $mtime = @filemtime($f);
+        if ($mtime !== false && $now - $mtime > $maxAge) {
+            @unlink($f);
+        }
+    }
+}
+
 /** Strömmar MJPEG från kameran vidare till webbläsaren. */
 function camview_proxy_mjpeg(array $cam, ?string $sid): never
 {
@@ -210,6 +233,11 @@ function camview_proxy_mjpeg(array $cam, ?string $sid): never
 
     curl_exec($ch);
     curl_close($ch);
+
+    // Strömmen är slut – hjärtslagsfilen behövs inte längre
+    if ($hbFile !== null) {
+        @unlink($hbFile);
+    }
 
     if (!$started) {
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);

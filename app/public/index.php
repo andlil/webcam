@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require __DIR__ . '/../lib/config.php';
+require __DIR__ . '/../lib/camera.php';
 
 $error = null;
 $settings = ['title' => 'Kameror', 'layout' => 'grid'];
@@ -16,6 +16,9 @@ try {
 
 $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 $v = static fn(string $f): string => (string)@filemtime(__DIR__ . '/' . $f); // cache-busting
+
+// Städa kvarlämnade hjärtslagsfiler även när ingen tittar på live-strömmar
+camview_heartbeat_cleanup();
 
 header('Cache-Control: no-cache');
 ?>
