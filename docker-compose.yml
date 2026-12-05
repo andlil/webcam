@@ -7,6 +7,11 @@ services:
     build: .
     container_name: camview
     restart: unless-stopped
+    # Uppmätt ca 25 MB i vila och 50 MB med 12 MJPEG-strömmar + video + snapshots.
+    # Varje öppen MJPEG-ström håller en Apache-process (ca 2–3 MB), och en enskild
+    # PHP-förfrågan får använda upp till 128 MB (php.ini). Höj om du har väldigt
+    # många samtidiga strömmar.
+    mem_limit: 512m
     depends_on:
       - go2rtc
     volumes:
@@ -25,6 +30,9 @@ services:
     image: alexxit/go2rtc:1.10.0
     container_name: camview-go2rtc
     restart: unless-stopped
+    # Uppmätt ca 10 MB i vila och 20 MB med video till tre tittare. Bild ur video
+    # startar ffmpeg en kort stund; högre upplösning än 1080p kan behöva mer.
+    mem_limit: 256m
     volumes:
       - ./go2rtc/go2rtc.yaml:/config/go2rtc.yaml:ro
     environment:
