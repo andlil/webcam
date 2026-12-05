@@ -14,5 +14,7 @@ COPY app/ /var/www/app/
 ENV CAMVIEW_CONFIG=/config/cameras.ini
 EXPOSE 80
 
-HEALTHCHECK --interval=60s --timeout=5s \
+# Traefik skickar ingen trafik till en container förrän den är "healthy" –
+# kort intervall så att den blir det inom ett par sekunder efter start
+HEALTHCHECK --interval=10s --timeout=5s --start-period=5s --retries=3 \
   CMD php -r 'exit(@file_get_contents("http://127.0.0.1/manifest.php") === false ? 1 : 0);'
